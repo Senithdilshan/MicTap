@@ -9,8 +9,16 @@
 use std::process::Command;
 use std::sync::Mutex;
 
+use super::MicDevice;
+
 /// Remembers the last non-zero input volume so unmuting restores it.
 static LAST_VOLUME: Mutex<i32> = Mutex::new(75);
+
+/// macOS controls only the system default input via `osascript`, so the picker
+/// shows just "System default" (returned as an empty list here).
+pub fn list_microphones() -> Vec<MicDevice> {
+    Vec::new()
+}
 
 fn run_osascript(script: &str) -> Option<String> {
     let output = Command::new("osascript").arg("-e").arg(script).output().ok()?;
@@ -28,13 +36,14 @@ fn current_input_volume() -> i32 {
         .unwrap_or(0)
 }
 
-/// Returns true if the mic input volume is at zero.
-pub fn is_muted() -> bool {
+/// Returns true if the mic input volume is at zero. `mic_id` is ignored on macOS.
+pub fn is_muted(_mic_id: &str) -> bool {
     current_input_volume() <= 0
 }
 
 /// Mute (input volume 0) or unmute (restore the remembered volume).
-pub fn set_muted(muted: bool) {
+/// `mic_id` is ignored on macOS — only the system default input is controlled.
+pub fn set_muted(muted: bool, _mic_id: &str) {
     if muted {
         let current = current_input_volume();
         if current > 0 {

@@ -118,6 +118,10 @@ body {
   background: var(--amber);
   box-shadow: 0 0 7px var(--amber);
 }
+.rail__sys.ok .dot {
+  background: var(--live);
+  box-shadow: 0 0 7px var(--live-glow);
+}
 
 /* ---------- transmit plate (signature) ---------- */
 .plate {
@@ -324,6 +328,26 @@ body {
   color: #07130d;
   background: var(--live);
   box-shadow: 0 0 12px var(--live-glow);
+}
+
+/* ---------- mic picker ---------- */
+.picker {
+  max-width: 190px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.picker:hover {
+  border-color: #3a4150;
+}
+.picker option {
+  background: var(--panel-raised);
+  color: var(--text);
 }
 
 /* ---------- switches ---------- */

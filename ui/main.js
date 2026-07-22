@@ -10,6 +10,7 @@ const DEFAULT_CONFIG = {
   toggle_hotkey: "F1",
   ptt_hotkey: "",
   ptt_mode: "push_to_talk",
+  mic_id: "",
   start_muted: false,
   launch_at_startup: false,
 };
@@ -135,11 +136,14 @@ function render() {
     }
   });
   renderSeg();
+  const micSel = document.getElementById("mic_id");
+  if (micSel) micSel.value = config.mic_id || "";
   document.getElementById("start_muted").checked = config.start_muted;
   document.getElementById("launch_at_startup").checked = config.launch_at_startup;
 
   const armed = !!config.toggle_hotkey || !!config.ptt_hotkey;
-  document.getElementById("rail-sys-text").textContent = armed ? "ARMED" : "NO HOTKEY";
+  document.getElementById("rail-sys").classList.toggle("ok", armed);
+  document.getElementById("rail-sys-text").textContent = armed ? "READY" : "NO HOTKEY";
 }
 
 async function save() {
@@ -160,6 +164,35 @@ function setStatus(muted) {
     : "mic open — press to cut";
 }
 
+// Populate the microphone picker. Empty list (e.g. macOS) hides the row.
+async function populateMics() {
+  const sel = document.getElementById("mic_id");
+  const bank = document.getElementById("mic-bank");
+  let mics = [];
+  try {
+    mics = await invoke("list_mics");
+  } catch (e) {
+    console.error("list_mics failed", e);
+  }
+  if (!Array.isArray(mics) || mics.length === 0) {
+    if (bank) bank.style.display = "none";
+    return;
+  }
+  sel.innerHTML = '<option value="">System default</option>';
+  for (const m of mics) {
+    const opt = document.createElement("option");
+    opt.value = m.id;
+    opt.textContent = m.name;
+    sel.appendChild(opt);
+  }
+  sel.value = config.mic_id || "";
+  // Stored mic no longer present -> fall back to system default.
+  if (sel.value !== (config.mic_id || "")) {
+    config.mic_id = "";
+    save();
+  }
+}
+
 // ---------- wire up ----------
 async function init() {
   try {
@@ -169,6 +202,7 @@ async function init() {
     console.error("get_config failed", e);
   }
   render();
+  populateMics();
 
   document.querySelectorAll(".keycap.recorder").forEach(bindRecorder);
 
@@ -177,6 +211,11 @@ async function init() {
       config.ptt_mode = opt.dataset.val;
       save();
     });
+  });
+
+  document.getElementById("mic_id").addEventListener("change", (e) => {
+    config.mic_id = e.target.value;
+    save();
   });
 
   document.getElementById("start_muted").addEventListener("change", (e) => {

@@ -53,12 +53,12 @@ struct MicState {
 
 /// Apply the effective mute state to the device, update the tray, and notify the UI.
 fn apply_and_broadcast(app: &AppHandle) {
-    let (muted, ptt_active) = {
+    let (muted, ptt_active, mic_id) = {
         let state = app.state::<AppState>();
         let inner = state.0.lock().unwrap();
-        (inner.effective_muted(), inner.ptt_active)
+        (inner.effective_muted(), inner.ptt_active, inner.config.mic_id.clone())
     };
-    audio::set_muted(muted);
+    audio::set_muted(muted, &mic_id);
     update_tray(app, muted);
     let _ = app.emit("mic-state", MicState { muted, ptt_active });
 }
@@ -240,6 +240,11 @@ fn set_muted(app: AppHandle, state: tauri::State<AppState>, muted: bool) {
 /// The settings window calls this while recording a hotkey so the next mouse
 /// button is reported back (via the "mouse-captured" event) instead of firing.
 #[tauri::command]
+fn list_mics() -> Vec<audio::MicDevice> {
+    audio::list_microphones()
+}
+
+#[tauri::command]
 fn begin_mouse_capture() {
     mouse::set_capturing(true);
 }
@@ -305,6 +310,7 @@ pub fn run() {
             get_state,
             set_config,
             set_muted,
+            list_mics,
             begin_mouse_capture,
             cancel_mouse_capture
         ])

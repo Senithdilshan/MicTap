@@ -27,6 +27,8 @@ pub struct Config {
     /// Accelerator string for push-to-talk / push-to-mute. Empty = disabled.
     pub ptt_hotkey: String,
     pub ptt_mode: PttMode,
+    /// Which microphone to mute. Empty = system default. (Windows only.)
+    pub mic_id: String,
     /// Start with the mic muted when MicTap launches.
     pub start_muted: bool,
     /// Launch MicTap automatically when the user logs in.
@@ -39,6 +41,7 @@ impl Default for Config {
             toggle_hotkey: "F1".to_string(),
             ptt_hotkey: String::new(),
             ptt_mode: PttMode::PushToTalk,
+            mic_id: String::new(),
             start_muted: false,
             launch_at_startup: false,
         }
