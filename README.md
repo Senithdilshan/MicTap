@@ -133,8 +133,15 @@ To test a build without releasing, use **Actions → Release → Run workflow** 
 
 - **macOS mute** works by setting the system **input volume to 0** (and restoring it on unmute). This silences the mic system-wide; it isn't the OS "mute" flag, but the result is the same — no one hears you.
 - **Windows** mutes the _default communications_ capture device (the one voice apps use).
-- **Mouse buttons** are captured with a low-level system hook. On **macOS** this needs Accessibility permission — grant MicTap under **System Settings → Privacy & Security → Accessibility** the first time. Keyboard hotkeys don't need it.
-- Global hotkeys are captured system-wide while MicTap runs. Choose keys/buttons you don't need for gameplay. If you run kernel-level anti-cheat, be aware some systems are wary of global input hooks.
+- **Mouse buttons** are captured with a low-level input hook. On **macOS** this needs Accessibility permission — grant MicTap under **System Settings → Privacy & Security → Accessibility** the first time. Keyboard hotkeys don't need it.
+
+### Anti-cheat / competitive games
+
+MicTap never touches games — no injection, no reading game memory, no kernel driver. It only reads your hotkey and mutes the **system mic**, which gives zero gameplay advantage.
+
+- **Keyboard hotkeys are the safe default.** They use the standard `RegisterHotKey` Windows API — the same category as Discord's push-to-talk. **MicTap installs no low-level input hook at all unless you bind a mouse button.**
+- **Mouse-button hotkeys** load a low-level input hook (needed to see mouse buttons system-wide). It's passive — it never feeds input to the game — but if you play titles with aggressive kernel anti-cheat (e.g. Vanguard), and want the most conservative footprint, **stick to keyboard hotkeys** and MicTap stays completely hook-free.
+- No third-party tool can be *guaranteed* against a kernel anti-cheat, but a mic-mute utility that doesn't touch the game is not what ban systems target.
 
 ---
 

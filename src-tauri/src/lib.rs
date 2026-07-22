@@ -194,6 +194,13 @@ fn handle_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     }
 }
 
+/// True if either binding is a mouse button (token starts with "Mouse"). The
+/// low-level input hook is only started when this is true, so keyboard-only
+/// users never load a global hook.
+fn has_mouse_binding(config: &Config) -> bool {
+    config.toggle_hotkey.starts_with("Mouse") || config.ptt_hotkey.starts_with("Mouse")
+}
+
 fn apply_autostart(app: &AppHandle, enabled: bool) {
     let manager = app.autolaunch();
     let _ = if enabled {
@@ -229,6 +236,12 @@ fn set_config(app: AppHandle, state: tauri::State<AppState>, config: Config) {
     reregister_shortcuts(&app);
     apply_autostart(&app, config.launch_at_startup);
     apply_and_broadcast(&app);
+
+    // Start the mouse hook the moment a mouse binding is chosen (no-op if already
+    // running). Keyboard-only configs never reach here, so no hook is installed.
+    if has_mouse_binding(&config) {
+        mouse::start(app.clone());
+    }
 }
 
 #[tauri::command]
@@ -332,6 +345,7 @@ pub fn run() {
             let config = config::load(&config_path);
             let base_muted = config.start_muted;
             let launch_at_startup = config.launch_at_startup;
+            let needs_mouse_hook = has_mouse_binding(&config);
 
             app.manage(AppState(Mutex::new(Inner {
                 config,
@@ -349,7 +363,10 @@ pub fn run() {
             reregister_shortcuts(&handle);
             apply_autostart(&handle, launch_at_startup);
             apply_and_broadcast(&handle);
-            mouse::start(handle);
+            // Only install the global input hook if a mouse button is bound.
+            if needs_mouse_hook {
+                mouse::start(handle);
+            }
 
             Ok(())
         })

@@ -13,6 +13,7 @@ use rdev::{listen, Button, Event, EventType};
 use tauri::{AppHandle, Emitter};
 
 static CAPTURING: AtomicBool = AtomicBool::new(false);
+static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// When true, the next non-left mouse button is reported to the UI instead of
 /// being treated as a hotkey.
@@ -30,8 +31,13 @@ pub fn button_token(btn: &Button) -> String {
     }
 }
 
-/// Spawn the background listener. Must be called once at startup.
+/// Spawn the background listener. Only ever starts the low-level hook once, and
+/// only when the caller has decided a mouse binding actually exists — so a
+/// keyboard-only setup never installs a global input hook (anti-cheat friendly).
 pub fn start(app: AppHandle) {
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
     std::thread::spawn(move || {
         let handler = move |event: Event| match event.event_type {
             EventType::ButtonPress(btn) => {
