@@ -69,18 +69,11 @@ unsafe fn friendly_name(device: &IMMDevice) -> String {
         Ok(s) => s,
         Err(_) => return String::new(),
     };
-    let prop = match store.GetValue(&PKEY_Device_FriendlyName) {
-        Ok(p) => p,
-        Err(_) => return String::new(),
-    };
-    // The friendly-name value is a wide string (VT_LPWSTR). Read it straight
-    // from the PROPVARIANT union; the string is owned by `prop`, so we copy it
-    // into a Rust String rather than freeing it ourselves.
-    let pwsz = prop.Anonymous.Anonymous.Anonymous.pwszVal;
-    if pwsz.is_null() {
-        String::new()
-    } else {
-        pwsz.to_string().unwrap_or_default()
+    // PROPVARIANT is opaque in windows 0.58; its Display impl yields the string
+    // value (the friendly name is a VT_LPWSTR).
+    match store.GetValue(&PKEY_Device_FriendlyName) {
+        Ok(prop) => prop.to_string(),
+        Err(_) => String::new(),
     }
 }
 
