@@ -1,0 +1,217 @@
+// MicTap settings window logic.
+// Uses the global Tauri API (withGlobalTauri) so no bundler/npm is needed.
+// Falls back to no-ops when opened in a plain browser (for design preview).
+
+const TAURI = window.__TAURI__;
+const invoke = TAURI ? TAURI.core.invoke : async () => ({});
+const listen = TAURI ? TAURI.event.listen : async () => () => {};
+
+const DEFAULT_CONFIG = {
+  toggle_hotkey: "F1",
+  ptt_hotkey: "",
+  ptt_mode: "push_to_talk",
+  start_muted: false,
+  launch_at_startup: false,
+};
+
+let config = { ...DEFAULT_CONFIG };
+
+// ---------- accelerator recording ----------
+const MODS = [
+  ["ctrlKey", "Control"],
+  ["altKey", "Alt"],
+  ["shiftKey", "Shift"],
+  ["metaKey", "Super"],
+];
+
+// Map a KeyboardEvent.code to a Tauri accelerator key token.
+function codeToKey(code) {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^Numpad[0-9]$/.test(code)) return "Num" + code.slice(6);
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
+  const named = {
+    Space: "Space", Enter: "Enter", Tab: "Tab",
+    ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right",
+    Minus: "Minus", Equal: "Equal", BracketLeft: "BracketLeft", BracketRight: "BracketRight",
+    Semicolon: "Semicolon", Quote: "Quote", Comma: "Comma", Period: "Period",
+    Slash: "Slash", Backslash: "Backslash", Backquote: "Backquote",
+    Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown",
+    Insert: "Insert", Delete: "Delete",
+  };
+  return named[code] || null;
+}
+
+// Friendly labels for mouse-button tokens reported by the backend.
+const MOUSE_LABELS = {
+  MouseLeft: "Mouse 1",
+  MouseRight: "Mouse 2",
+  MouseMiddle: "Mouse 3",
+  MouseX1: "Mouse 4",
+  MouseX2: "Mouse 5",
+};
+
+// Turn a binding token into a friendly keycap label.
+function prettyLabel(accel, empty = "—") {
+  if (!accel) return empty;
+  if (accel.startsWith("Mouse")) {
+    return MOUSE_LABELS[accel] || accel.replace("MouseX", "Mouse ");
+  }
+  return accel
+    .split("+")
+    .map((p) => (p === "Control" ? "Ctrl" : p === "Super" ? "Win/Cmd" : p))
+    .join("+");
+}
+
+function legendOf(btn) {
+  return btn.querySelector(".keycap__legend");
+}
+
+// One recorder is active at a time. It listens for a keyboard combo AND, via
+// the backend capture mode, a mouse button — whichever the user presses first.
+let active = null; // { btn, key }
+
+function startRecording(btn) {
+  stopRecording();
+  active = { btn, key: btn.dataset.key };
+  btn.classList.add("recording");
+  legendOf(btn).textContent = "PRESS…";
+  document.addEventListener("keydown", onKeyCapture, true);
+  invoke("begin_mouse_capture").catch(() => {});
+}
+
+function stopRecording() {
+  if (!active) return;
+  const { btn, key } = active;
+  active = null;
+  btn.classList.remove("recording");
+  legendOf(btn).textContent = prettyLabel(config[key]);
+  document.removeEventListener("keydown", onKeyCapture, true);
+  invoke("cancel_mouse_capture").catch(() => {});
+}
+
+function commit(value) {
+  if (!active) return;
+  config[active.key] = value;
+  stopRecording();
+  save();
+}
+
+function onKeyCapture(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!active) return;
+
+  if (e.code === "Escape") return stopRecording();
+  if (e.code === "Backspace" || e.code === "Delete") return commit("");
+
+  const main = codeToKey(e.code);
+  if (!main) return; // lone modifier — keep listening
+
+  const parts = MODS.filter(([prop]) => e[prop]).map(([, name]) => name);
+  if (!["Control", "Alt", "Shift", "Super"].includes(main)) parts.push(main);
+  if (parts.length === 0) return;
+
+  commit(parts.join("+"));
+}
+
+function bindRecorder(btn) {
+  btn.addEventListener("click", () => startRecording(btn));
+}
+
+// ---------- render / persistence ----------
+const seg = document.getElementById("ptt_mode");
+
+function renderSeg() {
+  seg.querySelectorAll(".seg__opt").forEach((o) =>
+    o.classList.toggle("on", o.dataset.val === config.ptt_mode)
+  );
+}
+
+function render() {
+  document.querySelectorAll(".keycap.recorder").forEach((btn) => {
+    if (!btn.classList.contains("recording")) {
+      legendOf(btn).textContent = prettyLabel(config[btn.dataset.key]);
+    }
+  });
+  renderSeg();
+  document.getElementById("start_muted").checked = config.start_muted;
+  document.getElementById("launch_at_startup").checked = config.launch_at_startup;
+
+  const armed = !!config.toggle_hotkey || !!config.ptt_hotkey;
+  document.getElementById("rail-sys-text").textContent = armed ? "ARMED" : "NO HOTKEY";
+}
+
+async function save() {
+  render();
+  try {
+    await invoke("set_config", { config });
+  } catch (e) {
+    console.error("set_config failed", e);
+  }
+}
+
+function setStatus(muted) {
+  const plate = document.getElementById("status");
+  plate.classList.toggle("muted", muted);
+  document.getElementById("plate-word").textContent = muted ? "MUTED" : "LIVE";
+  document.getElementById("plate-hint").textContent = muted
+    ? "mic cut — press to open"
+    : "mic open — press to cut";
+}
+
+// ---------- wire up ----------
+async function init() {
+  try {
+    const loaded = await invoke("get_config");
+    if (loaded && typeof loaded === "object") config = { ...DEFAULT_CONFIG, ...loaded };
+  } catch (e) {
+    console.error("get_config failed", e);
+  }
+  render();
+
+  document.querySelectorAll(".keycap.recorder").forEach(bindRecorder);
+
+  seg.querySelectorAll(".seg__opt").forEach((opt) => {
+    opt.addEventListener("click", () => {
+      config.ptt_mode = opt.dataset.val;
+      save();
+    });
+  });
+
+  document.getElementById("start_muted").addEventListener("change", (e) => {
+    config.start_muted = e.target.checked;
+    save();
+  });
+  document.getElementById("launch_at_startup").addEventListener("change", (e) => {
+    config.launch_at_startup = e.target.checked;
+    save();
+  });
+
+  document.getElementById("status").addEventListener("click", async () => {
+    const muted = !document.getElementById("status").classList.contains("muted");
+    setStatus(muted); // optimistic; the event confirms
+    try {
+      await invoke("set_muted", { muted });
+    } catch (e) {
+      console.error("set_muted failed", e);
+    }
+  });
+
+  listen("mic-state", (event) => setStatus(event.payload.muted));
+
+  // A mouse button was pressed while recording — bind it.
+  listen("mouse-captured", (event) => commit(event.payload));
+
+  // Allow right/side clicks to be captured without popping a context menu.
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  try {
+    const s = await invoke("get_state");
+    setStatus(s && typeof s.muted === "boolean" ? s.muted : false);
+  } catch (_) {
+    setStatus(false);
+  }
+}
+
+init();

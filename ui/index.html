@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MicTap</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="deck">
+      <!-- Top rail -->
+      <header class="rail">
+        <div class="rail__brand">
+          <img class="rail__logo" src="logo.png" alt="" onerror="this.style.display='none'" onload="var m=document.querySelector('.rail__mark'); if(m) m.style.display='none';" />
+          <span class="rail__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" />
+              <path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="rail__name">MIC<span class="rail__name-alt">TAP</span></span>
+        </div>
+        <span class="rail__sys" id="rail-sys">
+          <i class="dot"></i><span id="rail-sys-text">ARMED</span>
+        </span>
+      </header>
+
+      <!-- Transmit plate (signature) -->
+      <button id="status" class="plate" type="button" aria-live="polite">
+        <span class="plate__meter" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </span>
+        <span class="plate__word" id="plate-word">LIVE</span>
+        <span class="plate__hint" id="plate-hint">mic open — press to cut</span>
+      </button>
+
+      <!-- Bindings -->
+      <section class="bank">
+        <div class="bank__row">
+          <div class="bank__label">
+            <span>Toggle mute</span>
+            <small>Tap to cut / open. Key, combo, or mouse button.</small>
+          </div>
+          <button class="keycap recorder" data-key="toggle_hotkey" type="button">
+            <span class="keycap__legend">F1</span>
+          </button>
+        </div>
+
+        <div class="bank__row">
+          <div class="bank__label">
+            <span>Push-to-talk</span>
+            <small>Hold to transmit. F-key, combo, or Mouse 4 / 5.</small>
+          </div>
+          <button class="keycap recorder" data-key="ptt_hotkey" type="button">
+            <span class="keycap__legend">—</span>
+          </button>
+        </div>
+
+        <div class="bank__row">
+          <div class="bank__label">
+            <span>Hold behaviour</span>
+            <small>What holding that key does.</small>
+          </div>
+          <div class="seg" id="ptt_mode" role="group" aria-label="Hold behaviour">
+            <button type="button" class="seg__opt" data-val="push_to_talk">Talk</button>
+            <button type="button" class="seg__opt" data-val="push_to_mute">Mute</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Switches -->
+      <section class="bank bank--switches">
+        <label class="sw">
+          <span class="sw__text">Boot muted</span>
+          <input type="checkbox" id="start_muted" />
+          <span class="sw__track"><span class="sw__thumb"></span></span>
+        </label>
+        <label class="sw">
+          <span class="sw__text">Launch at login</span>
+          <input type="checkbox" id="launch_at_startup" />
+          <span class="sw__track"><span class="sw__thumb"></span></span>
+        </label>
+      </section>
+
+      <footer class="foot">
+        <i class="foot__led"></i>
+        <span>Running in the tray — close this to stow it.</span>
+      </footer>
+    </div>
+
+    <script src="main.js"></script>
+  </body>
+</html>

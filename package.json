@@ -1,0 +1,17 @@
+{
+  "name": "mictap",
+  "version": "0.1.0",
+  "description": "Lightweight mic mute toggle & push-to-talk for gamers",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "node tools/generate-icons.mjs",
+    "bump": "node tools/bump-version.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
