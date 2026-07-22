@@ -36,11 +36,6 @@ fn current_input_volume() -> i32 {
         .unwrap_or(0)
 }
 
-/// Returns true if the mic input volume is at zero. `mic_id` is ignored on macOS.
-pub fn is_muted(_mic_id: &str) -> bool {
-    current_input_volume() <= 0
-}
-
 /// Mute (input volume 0) or unmute (restore the remembered volume).
 /// `mic_id` is ignored on macOS — only the system default input is controlled.
 pub fn set_muted(muted: bool, _mic_id: &str) {

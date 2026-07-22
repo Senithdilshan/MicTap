@@ -16,7 +16,6 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
 };
-use windows::Win32::UI::Shell::PropertiesSystem::PropVariantToStringAlloc;
 
 use super::MicDevice;
 
@@ -74,9 +73,14 @@ unsafe fn friendly_name(device: &IMMDevice) -> String {
         Ok(p) => p,
         Err(_) => return String::new(),
     };
-    match PropVariantToStringAlloc(&prop) {
-        Ok(pw) => pwstr_to_string(pw),
-        Err(_) => String::new(),
+    // The friendly-name value is a wide string (VT_LPWSTR). Read it straight
+    // from the PROPVARIANT union; the string is owned by `prop`, so we copy it
+    // into a Rust String rather than freeing it ourselves.
+    let pwsz = prop.Anonymous.Anonymous.Anonymous.pwszVal;
+    if pwsz.is_null() {
+        String::new()
+    } else {
+        pwsz.to_string().unwrap_or_default()
     }
 }
 
@@ -154,21 +158,4 @@ fn mute_defaults(enumerator: &IMMDeviceEnumerator, muted: bool) {
         }
     }
     log(&format!("set_muted({muted}) default:{status}"));
-}
-
-/// Returns true if the chosen (or default communications) mic is muted.
-pub fn is_muted(mic_id: &str) -> bool {
-    let enumerator = match enumerator() {
-        Ok(e) => e,
-        Err(_) => return false,
-    };
-    let endpoint = if mic_id.is_empty() {
-        endpoint_for_role(&enumerator, eCommunications)
-    } else {
-        endpoint_by_id(&enumerator, mic_id)
-    };
-    match endpoint {
-        Ok(endpoint) => unsafe { endpoint.GetMute().map(|b| b.as_bool()).unwrap_or(false) },
-        Err(_) => false,
-    }
 }
