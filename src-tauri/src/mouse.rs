@@ -14,6 +14,13 @@ use tauri::{AppHandle, Emitter};
 
 static CAPTURING: AtomicBool = AtomicBool::new(false);
 static STARTED: AtomicBool = AtomicBool::new(false);
+static ENABLED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the hook thread has ever been started in this session. Used by the
+/// UI to tell the user a restart is needed to fully unload it again.
+pub fn is_started() -> bool {
+    STARTED.load(Ordering::SeqCst)
+}
 
 /// When true, the next non-left mouse button is reported to the UI instead of
 /// being treated as a hotkey.
@@ -31,17 +38,26 @@ pub fn button_token(btn: &Button) -> String {
     }
 }
 
+/// Stop responding to mouse events. `rdev::listen` cannot be unhooked once it
+/// is running, so the thread stays parked and inert until the app restarts —
+/// which is why `start` is only ever called when the user opts in.
+pub fn stop() {
+    ENABLED.store(false, Ordering::SeqCst);
+    CAPTURING.store(false, Ordering::SeqCst);
+}
+
 /// Spawn the background listener. Only ever starts the low-level hook once, and
-/// only when the caller has decided a mouse binding actually exists — so a
-/// keyboard-only setup never installs a global input hook (anti-cheat friendly).
+/// only when the user has switched mouse hotkeys on — so a keyboard-only setup
+/// never installs a global input hook (anti-cheat friendly).
 pub fn start(app: AppHandle) {
+    ENABLED.store(true, Ordering::SeqCst);
     if STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
     std::thread::spawn(move || {
         let handler = move |event: Event| match event.event_type {
             EventType::ButtonPress(btn) => {
-                if matches!(btn, Button::Left) {
+                if matches!(btn, Button::Left) || !ENABLED.load(Ordering::SeqCst) {
                     return; // never hijack the left button
                 }
                 let token = button_token(&btn);
@@ -52,7 +68,7 @@ pub fn start(app: AppHandle) {
                 }
             }
             EventType::ButtonRelease(btn) => {
-                if matches!(btn, Button::Left) {
+                if matches!(btn, Button::Left) || !ENABLED.load(Ordering::SeqCst) {
                     return;
                 }
                 crate::dispatch_mouse(&app, &button_token(&btn), false);

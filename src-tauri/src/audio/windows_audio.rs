@@ -81,6 +81,66 @@ fn set_endpoint(endpoint: &IAudioEndpointVolume, muted: bool) -> Result<()> {
     unsafe { endpoint.SetMute(BOOL::from(muted), std::ptr::null()) }
 }
 
+/// Resolve the endpoint to act on: the chosen mic, else the plain default.
+fn target_endpoint(enumerator: &IMMDeviceEnumerator, mic_id: &str) -> Result<IAudioEndpointVolume> {
+    if mic_id.is_empty() {
+        endpoint_for_role(enumerator, eConsole)
+    } else {
+        endpoint_by_id(enumerator, mic_id)
+    }
+}
+
+/// Current input level of the chosen mic as 0-100, or -1 if it can't be read.
+pub fn get_level(mic_id: &str) -> i32 {
+    let enumerator = match enumerator() {
+        Ok(e) => e,
+        Err(_) => return -1,
+    };
+    let endpoint = match target_endpoint(&enumerator, mic_id) {
+        Ok(e) => e,
+        Err(_) => return -1,
+    };
+    match unsafe { endpoint.GetMasterVolumeLevelScalar() } {
+        Ok(v) => (v * 100.0).round() as i32,
+        Err(_) => -1,
+    }
+}
+
+/// Set the input level of the chosen mic. `level` is 0-100; out-of-range values
+/// (including the "unmanaged" sentinel) are ignored. When no mic is chosen this
+/// also mirrors the level onto the default communications device, so the change
+/// is visible to voice apps that follow that role.
+pub fn set_level(level: i32, mic_id: &str) {
+    if !(0..=100).contains(&level) {
+        return;
+    }
+    let scalar = level as f32 / 100.0;
+    let enumerator = match enumerator() {
+        Ok(e) => e,
+        Err(e) => {
+            log(&format!("set_level({level}): enumerator error: {e}"));
+            return;
+        }
+    };
+
+    let mut endpoints = Vec::new();
+    if mic_id.is_empty() {
+        for role in [eConsole, eCommunications] {
+            if let Ok(ep) = endpoint_for_role(&enumerator, role) {
+                endpoints.push(ep);
+            }
+        }
+    } else if let Ok(ep) = endpoint_by_id(&enumerator, mic_id) {
+        endpoints.push(ep);
+    }
+
+    for ep in &endpoints {
+        if let Err(e) = unsafe { ep.SetMasterVolumeLevelScalar(scalar, std::ptr::null()) } {
+            log(&format!("set_level({level}) error: {e}"));
+        }
+    }
+}
+
 /// List active input devices for the settings picker.
 pub fn list_microphones() -> Vec<MicDevice> {
     let mut out = Vec::new();

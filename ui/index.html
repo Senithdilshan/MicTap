@@ -39,7 +39,7 @@
         <div class="bank__row">
           <div class="bank__label">
             <span>Toggle mute</span>
-            <small>Tap to cut / open. Key, combo, or mouse button.</small>
+            <small class="hint-bind">Tap to cut / open.</small>
           </div>
           <button class="keycap recorder" data-key="toggle_hotkey" type="button">
             <span class="keycap__legend">F1</span>
@@ -49,7 +49,7 @@
         <div class="bank__row">
           <div class="bank__label">
             <span>Push-to-talk</span>
-            <small>Hold to transmit. F-key, combo, or Mouse 4 / 5.</small>
+            <small class="hint-bind">Hold to transmit.</small>
           </div>
           <button class="keycap recorder" data-key="ptt_hotkey" type="button">
             <span class="keycap__legend">—</span>
@@ -79,10 +79,29 @@
             <option value="">System default</option>
           </select>
         </div>
+
+        <div class="bank__row">
+          <div class="bank__label">
+            <span>Input level</span>
+            <small id="level-note">How loud your mic is picked up.</small>
+          </div>
+          <div class="fader">
+            <input type="range" id="mic_level" min="0" max="100" step="5" />
+            <output class="fader__read" id="mic_level_out">—</output>
+          </div>
+        </div>
       </section>
 
       <!-- Switches -->
       <section class="bank bank--switches">
+        <label class="sw">
+          <span class="sw__col">
+            <span class="sw__text">Mouse buttons as hotkeys</span>
+            <small class="sw__sub" id="mouse_note">Off keeps MicTap hook-free for anti-cheat.</small>
+          </span>
+          <input type="checkbox" id="mouse_hotkeys" />
+          <span class="sw__track"><span class="sw__thumb"></span></span>
+        </label>
         <label class="sw">
           <span class="sw__text">Boot muted</span>
           <input type="checkbox" id="start_muted" />

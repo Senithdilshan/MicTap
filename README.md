@@ -48,8 +48,10 @@ MicTap isn't code-signed (that costs money), so the OS will warn you the first t
 - 🎙️ **Toggle mute** with a global hotkey — works even while you're in a fullscreen game.
 - 🎧 **Push-to-talk** — hold a key to be heard, release to go silent.
 - 🤫 **Push-to-mute** ("cough button") — the reverse: mic stays live, hold a key to mute.
-- ⌨️ **Any hotkey** — bind an F-key, a letter, a combo like `Ctrl + Shift + M`, or a **mouse button** (middle, side buttons Mouse 4 / Mouse 5, right).
-- 🖥️ **System-wide** — mutes the actual default mic device, so every app and game is affected.
+- ⌨️ **Any hotkey** — bind an F-key, a letter, or a combo like `Ctrl + Shift + M`. Flip on **Mouse buttons as hotkeys** and you can bind a **mouse button** too (middle, side buttons Mouse 4 / Mouse 5, right).
+- 🎚️ **Input level** — set how loud your mic is picked up, without digging through Windows sound settings.
+- 🎛️ **Pick your mic** — choose exactly which input device MicTap mutes, or just follow the system default.
+- 🖥️ **System-wide** — mutes the actual mic device, so every app and game is affected.
 - 🧊 **Lightweight** — a native tray app (~a few MB), not an Electron whale. Idles quietly in the tray.
 - 🪟🍎 **Cross-platform** — one app for Windows and macOS.
 - 🆓 **Open source (MIT)** — free forever, no accounts, no telemetry.
@@ -70,11 +72,19 @@ Closing the settings window just hides it back to the tray — MicTap keeps runn
 ### Setting hotkeys
 
 1. Left-click the tray icon to open **Settings**.
-2. Click the **Toggle mute** keycap, then press the key(s) or **mouse button** you want (e.g. `F1`, or your mouse side button).
+2. Click the **Toggle mute** keycap, then press the key(s) you want (e.g. `F1`).
 3. Optionally set a **Push-to-talk** binding and choose the hold behaviour.
 4. That's it — changes save instantly. Press `Esc` to cancel, `Backspace` to clear.
 
+**To bind a mouse button**, first switch on **Mouse buttons as hotkeys** at the bottom of the window, then record the binding as above and click the button you want. That switch is off by default because it's what starts the low-level input hook — see [Anti-cheat](#anti-cheat--competitive-games).
+
 > 💡 **Tip:** Mouse side buttons (**Mouse 4 / Mouse 5**) make great push-to-talk keys. For keyboard toggles, prefer an **F-key** — a global hotkey is captured system-wide, so binding a plain letter like `V` means that letter fires the mic everywhere while MicTap runs. (The left mouse button can't be bound — it's reserved for clicking.)
+
+### Input level
+
+The **Input level** fader is the same 0-100% mic level Windows exposes in Sound settings, just reachable from the tray. If people say you're too quiet, push it up. MicTap restores your chosen level on launch.
+
+It is a level control, **not** a software amplifier and **not** noise removal — see [Notes & limitations](#notes--limitations).
 
 ---
 
@@ -132,15 +142,18 @@ To test a build without releasing, use **Actions → Release → Run workflow** 
 ## Notes & limitations
 
 - **macOS mute** works by setting the system **input volume to 0** (and restoring it on unmute). This silences the mic system-wide; it isn't the OS "mute" flag, but the result is the same — no one hears you.
-- **Windows** mutes the _default communications_ capture device (the one voice apps use).
-- **Mouse buttons** are captured with a low-level input hook. On **macOS** this needs Accessibility permission — grant MicTap under **System Settings → Privacy & Security → Accessibility** the first time. Keyboard hotkeys don't need it.
+- **Windows** mutes the mic you pick in settings. On **System default** it mutes _both_ default roles — the plain default (used by recorders and games) and the default communications device (used by voice apps) — so nothing slips through. If something still records while MicTap says muted, pick your actual device from the **Microphone** dropdown.
+- **Mouse buttons** are captured with a low-level input hook, enabled by the **Mouse buttons as hotkeys** switch. On **macOS** this needs Accessibility permission — grant MicTap under **System Settings → Privacy & Security → Accessibility** the first time. Keyboard hotkeys don't need it.
+- **No noise removal.** Stripping background noise means processing the live audio stream, which needs a virtual audio driver (how RTX Voice and Krisp work). That's a kernel-level component MicTap deliberately won't ship — it would blow up the install size and is exactly the kind of thing anti-cheat dislikes. Windows' own **Audio enhancements** (Sound settings → your mic → Enhance audio) and the noise suppression built into Discord/OBS handle this better anyway.
+- **Input level maxes out at 100%.** There's no software boost above it, for the same reason — real gain requires processing the stream.
 
 ### Anti-cheat / competitive games
 
 MicTap never touches games — no injection, no reading game memory, no kernel driver. It only reads your hotkey and mutes the **system mic**, which gives zero gameplay advantage.
 
-- **Keyboard hotkeys are the safe default.** They use the standard `RegisterHotKey` Windows API — the same category as Discord's push-to-talk. **MicTap installs no low-level input hook at all unless you bind a mouse button.**
-- **Mouse-button hotkeys** load a low-level input hook (needed to see mouse buttons system-wide). It's passive — it never feeds input to the game — but if you play titles with aggressive kernel anti-cheat (e.g. Vanguard), and want the most conservative footprint, **stick to keyboard hotkeys** and MicTap stays completely hook-free.
+- **Keyboard hotkeys are the safe default.** They use the standard `RegisterHotKey` Windows API — the same category as Discord's push-to-talk. With **Mouse buttons as hotkeys** off (the default), **MicTap installs no low-level input hook at all**.
+- **Mouse-button hotkeys** need a low-level input hook to see mouse buttons system-wide, so switching them on starts one. It's passive — it never feeds input to a game — but if you play titles with aggressive kernel anti-cheat (e.g. Vanguard) and want the most conservative footprint, leave that switch off.
+- The hook can't be uninstalled once started, so if you switch it on and then off again, **restart MicTap** to get back to a fully hook-free process. The settings window tells you when that applies.
 - No third-party tool can be *guaranteed* against a kernel anti-cheat, but a mic-mute utility that doesn't touch the game is not what ban systems target.
 
 ---

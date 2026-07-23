@@ -36,6 +36,28 @@ fn current_input_volume() -> i32 {
         .unwrap_or(0)
 }
 
+/// Current input level as 0-100 (the same number the mute logic drives).
+pub fn get_level(_mic_id: &str) -> i32 {
+    let now = current_input_volume();
+    if now > 0 {
+        now
+    } else {
+        // Muted right now, so the live value is 0 — report the level we'd
+        // restore to instead, which is what the user actually configured.
+        *LAST_VOLUME.lock().unwrap()
+    }
+}
+
+/// Set the input level, 0-100. Because mute on macOS *is* input volume, this
+/// also becomes the level that unmuting restores to.
+pub fn set_level(level: i32, _mic_id: &str) {
+    if !(0..=100).contains(&level) {
+        return;
+    }
+    *LAST_VOLUME.lock().unwrap() = level;
+    let _ = run_osascript(&format!("set volume input volume {level}"));
+}
+
 /// Mute (input volume 0) or unmute (restore the remembered volume).
 /// `mic_id` is ignored on macOS — only the system default input is controlled.
 pub fn set_muted(muted: bool, _mic_id: &str) {

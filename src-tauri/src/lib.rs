@@ -194,11 +194,17 @@ fn handle_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     }
 }
 
-/// True if either binding is a mouse button (token starts with "Mouse"). The
-/// low-level input hook is only started when this is true, so keyboard-only
-/// users never load a global hook.
+/// True if either binding is a mouse button (token starts with "Mouse").
 fn has_mouse_binding(config: &Config) -> bool {
     config.toggle_hotkey.starts_with("Mouse") || config.ptt_hotkey.starts_with("Mouse")
+}
+
+/// Whether the low-level input hook should be running. It follows the user's
+/// explicit "mouse hotkeys" switch, but a config that already has a mouse
+/// binding counts as opted in (so upgrading from an older version keeps
+/// working). Keyboard-only setups never install a hook at all.
+fn wants_mouse_hook(config: &Config) -> bool {
+    config.mouse_hotkeys || has_mouse_binding(config)
 }
 
 fn apply_autostart(app: &AppHandle, enabled: bool) {
@@ -235,13 +241,31 @@ fn set_config(app: AppHandle, state: tauri::State<AppState>, config: Config) {
     }
     reregister_shortcuts(&app);
     apply_autostart(&app, config.launch_at_startup);
+    audio::set_level(config.mic_level, &config.mic_id);
     apply_and_broadcast(&app);
 
-    // Start the mouse hook the moment a mouse binding is chosen (no-op if already
-    // running). Keyboard-only configs never reach here, so no hook is installed.
-    if has_mouse_binding(&config) {
+    // The hook follows the switch: on the moment the user enables mouse hotkeys,
+    // inert again the moment they turn it off.
+    if wants_mouse_hook(&config) {
         mouse::start(app.clone());
+    } else {
+        mouse::stop();
     }
+}
+
+/// Read the live input level (0-100) of the chosen mic, or -1 if unavailable.
+#[tauri::command]
+fn get_mic_level(state: tauri::State<AppState>) -> i32 {
+    let mic_id = state.0.lock().unwrap().config.mic_id.clone();
+    audio::get_level(&mic_id)
+}
+
+/// True once the low-level input hook has been started in this session. The UI
+/// uses it to note that turning mouse hotkeys back off needs a restart to fully
+/// unload the hook.
+#[tauri::command]
+fn mouse_hook_running() -> bool {
+    mouse::is_started()
 }
 
 #[tauri::command]
@@ -324,6 +348,8 @@ pub fn run() {
             set_config,
             set_muted,
             list_mics,
+            get_mic_level,
+            mouse_hook_running,
             begin_mouse_capture,
             cancel_mouse_capture
         ])
@@ -345,7 +371,8 @@ pub fn run() {
             let config = config::load(&config_path);
             let base_muted = config.start_muted;
             let launch_at_startup = config.launch_at_startup;
-            let needs_mouse_hook = has_mouse_binding(&config);
+            let needs_mouse_hook = wants_mouse_hook(&config);
+            let (mic_level, mic_id) = (config.mic_level, config.mic_id.clone());
 
             app.manage(AppState(Mutex::new(Inner {
                 config,
@@ -362,6 +389,8 @@ pub fn run() {
             let handle = app.handle().clone();
             reregister_shortcuts(&handle);
             apply_autostart(&handle, launch_at_startup);
+            // Restore the configured input level before applying mute state.
+            audio::set_level(mic_level, &mic_id);
             apply_and_broadcast(&handle);
             // Only install the global input hook if a mouse button is bound.
             if needs_mouse_hook {

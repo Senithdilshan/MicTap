@@ -29,11 +29,21 @@ pub struct Config {
     pub ptt_mode: PttMode,
     /// Which microphone to mute. Empty = system default. (Windows only.)
     pub mic_id: String,
+    /// Input level to hold the mic at, 0-100. `-1` means "don't manage it" —
+    /// MicTap leaves whatever the OS slider is set to alone.
+    pub mic_level: i32,
+    /// Allow mouse buttons to be used as hotkeys. Off by default: turning it on
+    /// is what installs the low-level input hook, so keyboard-only users stay
+    /// hook-free (see the anti-cheat notes in the README).
+    pub mouse_hotkeys: bool,
     /// Start with the mic muted when MicTap launches.
     pub start_muted: bool,
     /// Launch MicTap automatically when the user logs in.
     pub launch_at_startup: bool,
 }
+
+/// Sentinel for `mic_level` meaning "leave the OS input level alone".
+pub const LEVEL_UNMANAGED: i32 = -1;
 
 impl Default for Config {
     fn default() -> Self {
@@ -42,6 +52,8 @@ impl Default for Config {
             ptt_hotkey: String::new(),
             ptt_mode: PttMode::PushToTalk,
             mic_id: String::new(),
+            mic_level: LEVEL_UNMANAGED, // don't touch the OS level until asked
+            mouse_hotkeys: false,
             start_muted: false,
             launch_at_startup: false,
         }

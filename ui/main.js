@@ -11,6 +11,8 @@ const DEFAULT_CONFIG = {
   ptt_hotkey: "",
   ptt_mode: "push_to_talk",
   mic_id: "",
+  mic_level: -1, // -1 = leave the OS input level alone
+  mouse_hotkeys: false,
   start_muted: false,
   launch_at_startup: false,
 };
@@ -76,9 +78,11 @@ function startRecording(btn) {
   stopRecording();
   active = { btn, key: btn.dataset.key };
   btn.classList.add("recording");
-  legendOf(btn).textContent = "PRESS…";
+  legendOf(btn).textContent = config.mouse_hotkeys ? "PRESS…" : "PRESS KEY…";
   document.addEventListener("keydown", onKeyCapture, true);
-  invoke("begin_mouse_capture").catch(() => {});
+  // Mouse capture only listens when the user has switched mouse hotkeys on —
+  // that switch is what starts the input hook in the first place.
+  if (config.mouse_hotkeys) invoke("begin_mouse_capture").catch(() => {});
 }
 
 function stopRecording() {
@@ -138,6 +142,11 @@ function render() {
   renderSeg();
   const micSel = document.getElementById("mic_id");
   if (micSel) micSel.value = config.mic_id || "";
+  document.getElementById("mouse_hotkeys").checked = config.mouse_hotkeys;
+  document.querySelectorAll(".hint-bind").forEach((el, i) => {
+    const what = i === 0 ? "Tap to cut / open." : "Hold to transmit.";
+    el.textContent = `${what} ${config.mouse_hotkeys ? "Key, combo, or mouse button." : "Key or combo."}`;
+  });
   document.getElementById("start_muted").checked = config.start_muted;
   document.getElementById("launch_at_startup").checked = config.launch_at_startup;
 
@@ -193,6 +202,51 @@ async function populateMics() {
   }
 }
 
+// ---------- input level ----------
+const levelSlider = document.getElementById("mic_level");
+const levelOut = document.getElementById("mic_level_out");
+
+function showLevel(value) {
+  levelSlider.value = String(value);
+  levelOut.textContent = `${value}%`;
+}
+
+// Until the user touches the fader we don't own the level, so show whatever the
+// OS slider is currently at rather than a number MicTap made up.
+async function refreshLevel() {
+  if (config.mic_level >= 0) return showLevel(config.mic_level);
+  let live = -1;
+  try {
+    live = await invoke("get_mic_level");
+  } catch (e) {
+    console.error("get_mic_level failed", e);
+  }
+  if (typeof live === "number" && live >= 0) {
+    showLevel(live);
+  } else {
+    levelSlider.value = "100";
+    levelOut.textContent = "—";
+  }
+}
+
+// ---------- mouse hotkeys ----------
+// rdev's hook can't be uninstalled once started, so be straight with the user
+// about needing a restart to get back to a truly hook-free process.
+async function updateMouseNote() {
+  const note = document.getElementById("mouse_note");
+  if (config.mouse_hotkeys) {
+    note.textContent = "On — MicTap watches mouse buttons system-wide.";
+    return;
+  }
+  let running = false;
+  try {
+    running = await invoke("mouse_hook_running");
+  } catch (_) {}
+  note.textContent = running
+    ? "Off — restart MicTap to fully unload the hook."
+    : "Off keeps MicTap hook-free for anti-cheat.";
+}
+
 // ---------- wire up ----------
 async function init() {
   try {
@@ -202,9 +256,22 @@ async function init() {
     console.error("get_config failed", e);
   }
   render();
-  populateMics();
+  await populateMics();
+  refreshLevel();
+  updateMouseNote();
 
   document.querySelectorAll(".keycap.recorder").forEach(bindRecorder);
+
+  // Recording ends if the user left-clicks away or the window loses focus.
+  // Right/side clicks are left alone — those may be the button being bound.
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (active && e.button === 0 && !e.target.closest(".keycap.recorder")) stopRecording();
+    },
+    true
+  );
+  window.addEventListener("blur", stopRecording);
 
   seg.querySelectorAll(".seg__opt").forEach((opt) => {
     opt.addEventListener("click", () => {
@@ -216,6 +283,27 @@ async function init() {
   document.getElementById("mic_id").addEventListener("change", (e) => {
     config.mic_id = e.target.value;
     save();
+    refreshLevel();
+  });
+
+  // Live readout while dragging; commit once the user lets go.
+  levelSlider.addEventListener("input", () => {
+    levelOut.textContent = `${levelSlider.value}%`;
+  });
+  levelSlider.addEventListener("change", () => {
+    config.mic_level = Number(levelSlider.value);
+    save();
+  });
+
+  document.getElementById("mouse_hotkeys").addEventListener("change", async (e) => {
+    config.mouse_hotkeys = e.target.checked;
+    if (!e.target.checked) {
+      // Clear bindings that would point at a hook we're switching off.
+      if (config.toggle_hotkey.startsWith("Mouse")) config.toggle_hotkey = "";
+      if (config.ptt_hotkey.startsWith("Mouse")) config.ptt_hotkey = "";
+    }
+    await save();
+    updateMouseNote();
   });
 
   document.getElementById("start_muted").addEventListener("change", (e) => {
