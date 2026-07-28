@@ -69,7 +69,7 @@ fn update_tray(app: &AppHandle, muted: bool) {
         if let Ok(img) = tauri::image::Image::from_bytes(bytes) {
             let _ = tray.set_icon(Some(img));
         }
-        let tip = if muted { "MicTap — Muted" } else { "MicTap — Live" };
+        let tip = if muted { "MicTap · Muted" } else { "MicTap · Live" };
         let _ = tray.set_tooltip(Some(tip));
     }
 }

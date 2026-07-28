@@ -1,6 +1,6 @@
 {
   "name": "mictap",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Lightweight mic mute toggle & push-to-talk for gamers",
   "private": true,
   "license": "MIT",

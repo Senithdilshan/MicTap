@@ -169,8 +169,8 @@ function setStatus(muted) {
   plate.classList.toggle("muted", muted);
   document.getElementById("plate-word").textContent = muted ? "MUTED" : "LIVE";
   document.getElementById("plate-hint").textContent = muted
-    ? "mic cut — press to open"
-    : "mic open — press to cut";
+    ? "mic cut · press to open"
+    : "mic open · press to cut";
 }
 
 // Populate the microphone picker. Empty list (e.g. macOS) hides the row.
@@ -235,7 +235,7 @@ async function refreshLevel() {
 async function updateMouseNote() {
   const note = document.getElementById("mouse_note");
   if (config.mouse_hotkeys) {
-    note.textContent = "On — MicTap watches mouse buttons system-wide.";
+    note.textContent = "On. MicTap watches mouse buttons system-wide.";
     return;
   }
   let running = false;
@@ -243,7 +243,7 @@ async function updateMouseNote() {
     running = await invoke("mouse_hook_running");
   } catch (_) {}
   note.textContent = running
-    ? "Off — restart MicTap to fully unload the hook."
+    ? "Off. Restart MicTap to fully unload the hook."
     : "Off keeps MicTap hook-free for anti-cheat.";
 }
 
